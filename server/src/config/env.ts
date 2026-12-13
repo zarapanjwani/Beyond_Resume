@@ -6,7 +6,8 @@ import { z } from 'zod';
  * If anything required is missing or malformed the server refuses to boot (fail fast).
  */
 const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // On Vercel an unset NODE_ENV means production (Vercel does not set it for functions).
+  NODE_ENV: z.enum(['development', 'test', 'production']).default(process.env.VERCEL ? 'production' : 'development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CLIENT_ORIGIN: z.string().url(),
   DATABASE_URL: z.string().min(1),

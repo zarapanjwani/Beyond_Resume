@@ -1,5 +1,5 @@
 import pino from 'pino';
-import { env, isProd } from './env.js';
+import { env, isProd, isServerless } from './env.js';
 
 /**
  * Central logger. Sensitive fields are redacted so passwords, tokens,
@@ -26,5 +26,6 @@ export const logger = pino({
     ],
     censor: '[REDACTED]',
   },
-  transport: isProd ? undefined : { target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:HH:MM:ss' } },
+  // pino-pretty is a dev-only package: it is not installed on Vercel or in production images.
+  transport: isProd || isServerless ? undefined : { target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:HH:MM:ss' } },
 });
