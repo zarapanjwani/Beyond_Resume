@@ -20,7 +20,11 @@ function init(): Promise<void> {
     await closeStaleRuns(10); // a Vercel function lives at most 5 minutes
   })().catch((err) => {
     ready = null; // try again on the next request
-    logger.error({ err }, 'Startup on Vercel failed');
+    // The reason goes in the message itself: Vercel's log viewer folds the err object away.
+    // Any connection string is blanked so a password can never reach the logs.
+    const e = err as { code?: string; message?: string };
+    const reason = `${e?.code ?? ''} ${e?.message ?? String(err)}`.replace(/postgres(ql)?:\/\/\S+/gi, '[database url]').trim();
+    logger.error({ err }, `Startup on Vercel failed: ${reason}`);
     throw err;
   });
   return ready;
