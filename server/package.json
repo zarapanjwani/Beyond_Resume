@@ -20,6 +20,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/lora": "^5.3.0",
+    "@sparticuz/chromium": "^158.0.1",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

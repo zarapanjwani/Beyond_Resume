@@ -12,7 +12,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useExplore } from '@/hooks/useExplore';
 
 const t = S.jd;
-const MIN = 100, MAX = 15000, MAX_MB = 5;
+const MIN = 100, MAX = 15000, MAX_MB = 4;
 
 export const scoreTone = (n: number | null) => (n === null ? 'neutral' : n >= 70 ? 'success' : n >= 40 ? 'warning' : 'danger') as 'neutral' | 'success' | 'warning' | 'danger';
 

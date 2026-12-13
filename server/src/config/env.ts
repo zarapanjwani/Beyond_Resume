@@ -24,7 +24,8 @@ const schema = z.object({
   GROQ_MODEL: z.string().optional().default(''),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   AI_MAX_CONCURRENCY: z.coerce.number().int().positive().default(3),
-  MAX_PDF_MB: z.coerce.number().positive().default(5),
+  // Vercel refuses request bodies over 4.5 MB, so 4 MB is the most a resume upload can be there.
+  MAX_PDF_MB: z.coerce.number().positive().default(4).transform((v) => (process.env.VERCEL ? Math.min(v, 4) : v)),
   /** Folder with the built website. If it exists the API server also serves the website (one service to deploy). */
   CLIENT_DIST: z.string().default('../client/dist'),
   /**
@@ -47,6 +48,11 @@ const schema = z.object({
   ADMIN_IP_ALLOWLIST: z.string().optional().default(''),
   /** false = nobody can create a new user account (existing accounts still log in). On by default. */
   ALLOW_REGISTRATION: z.enum(['true', 'false']).optional().default('true').transform((v) => v === 'true'),
+  /**
+   * Serverless hosts (Vercel): the job refresh is started by calling GET /api/v1/cron/discovery with
+   * "Authorization: Bearer <CRON_SECRET>". Vercel Cron sends this header by itself. Empty = endpoint off.
+   */
+  CRON_SECRET: z.string().trim().optional().default(''),
   /** Job discovery: collect jobs on a schedule (on by default, off in tests). Times are HH:MM in DISCOVERY_TIMEZONE. */
   DISCOVERY_ENABLED: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? process.env['NODE_ENV'] !== 'test' : v === 'true')),
   DISCOVERY_TIMES: z.string().default('08:00,20:00'),
@@ -66,6 +72,7 @@ const schema = z.object({
   if (v.JWT_ACCESS_SECRET === v.JWT_REFRESH_SECRET) {
     ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must be different from JWT_ACCESS_SECRET' });
   }
+  if (v.CRON_SECRET && v.CRON_SECRET.length < 24) ctx.addIssue({ code: 'custom', path: ['CRON_SECRET'], message: 'must be at least 24 characters (make one with the same command as the JWT secrets)' });
   if (v.NODE_ENV === 'production') {
     if (!v.CLIENT_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['CLIENT_ORIGIN'], message: 'must start with https:// in production' });
     if (/change_me|changeme|secret_here/i.test(v.JWT_ACCESS_SECRET + v.JWT_REFRESH_SECRET)) {
@@ -85,4 +92,6 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 export const isProd = env.NODE_ENV === 'production';
+/** True on Vercel: no long-running process, so no in-process scheduler; work after a reply must use keepAlive(). */
+export const isServerless = Boolean(process.env.VERCEL);
 export const adminEnabled = Boolean(env.ADMIN_EMAIL && env.ADMIN_PASSWORD_HASH && env.ADMIN_JWT_SECRET);

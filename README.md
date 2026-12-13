@@ -29,7 +29,7 @@ Built by **Zara**, a third-year student. Suggestions and constructive criticism 
 13. [Run it locally](#13-run-it-locally)
 14. [Environment variables](#14-environment-variables)
 15. [Testing](#15-testing)
-16. [Deploy for free (Vercel + Render + Neon)](#16-deploy-for-free-vercel--render--neon)
+16. [Deploy for free (Vercel + Render + Neon, or all on Vercel)](#16-deploy-for-free-vercel--render--neon-or-all-on-vercel)
 17. [Known limits](#17-known-limits)
 18. [Author and contact](#18-author-and-contact)
 
@@ -358,11 +358,13 @@ These live in `server/.env` locally (see `server/.env.example`), or in the host'
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_MODEL` | for AI | key(s) and comma-separated model names, tried in order |
 | `GROQ_API_KEY`, `GROQ_API_KEY_2`, `GROQ_MODEL` | for AI | backup provider, same format |
 | `AI_TIMEOUT_MS`, `AI_MAX_CONCURRENCY` | no | default 30000 and 3 |
-| `MAX_PDF_MB` | no | upload limit, default 5 |
+| `MAX_PDF_MB` | no | upload limit in MB, default 4 (Vercel cannot accept more) |
 | `DISCOVERY_ENABLED`, `DISCOVERY_TIMES`, `DISCOVERY_TIMEZONE` | no | job refresh schedule; defaults `true`, `08:00,20:00`, `Asia/Kolkata` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_JWT_SECRET` | for admin | made by `npm run admin:setup`; leave empty to switch admin off |
 | `ADMIN_IP_ALLOWLIST` | no | comma-separated IPs allowed to open admin |
 | `ALLOW_REGISTRATION` | no | `false` closes new sign-ups |
+| `CRON_SECRET` | on Vercel | 24+ random characters; protects `GET /api/v1/cron/discovery`, which refreshes jobs on serverless hosting. Empty = endpoint off |
+| `DB_POOL_MAX` | no | database connections per server instance, default 10 (use 3 on Vercel) |
 | `CONTACT_LINKEDIN_URL`, `CONTACT_EMAIL` | no | shown in the Contact box; empty hides them |
 
 AI model names change often, so they are not hard-coded. Use models that are currently on each provider's free tier.
@@ -384,7 +386,7 @@ For the client, run `npm run typecheck` and `npm run build` in `client/`.
 
 ---
 
-## 16. Deploy for free (Vercel + Render + Neon)
+## 16. Deploy for free (Vercel + Render + Neon, or all on Vercel)
 
 ```
 Browser ──► Vercel (website, free)  ──/api/*──►  Render (API in Docker, free)  ──►  Neon (Postgres, free)
@@ -474,6 +476,30 @@ Browser ──► Vercel (website, free)  ──/api/*──►  Render (API in 
 - **Long requests.** AI calls usually finish within 30 seconds. They pass through Vercel's forwarding, so test chat streaming and interview creation once after deploying.
 - **One instance only.** Rate limits and the AI queue are kept in memory, so do not scale to more than one instance.
 - **Secrets.** Keep them only in Render's environment settings, never in the repository.
+
+### Option B: everything on Vercel (website and API)
+
+The repository is ready for this: `vercel.json`, `package.json` and `api/index.js` at the root. Vercel serves the built website and runs the API as one serverless function (`server/src/vercel.ts`), so the browser still talks to one address.
+
+What changes on Vercel (free Hobby plan):
+
+- **Jobs refresh once a day** (Vercel Cron at 08:00 India time, set in `vercel.json`; Hobby allows one run a day). For a second run at 20:00, add a free cron-job.org job (see below).
+- **PDFs** use a small serverless Chromium (`@sparticuz/chromium`, same version as Puppeteer). The first PDF after a quiet spell takes a few seconds longer.
+- **Uploads** are limited to 4 MB (Vercel's request limit is 4.5 MB).
+- Rate limits are counted per running instance, so they are looser than on one server. Login lockouts are stored in the database and still hold.
+- Vercel Hobby is for personal, non-commercial projects.
+
+Steps:
+
+1. **Database:** create a Neon project (Step 2 above) and copy the direct connection string (pooling off, `?sslmode=require`).
+2. **Secrets:** make three random strings with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` (two JWT secrets and `CRON_SECRET`), and run `npm run admin:setup` in `server/` for the admin lines.
+3. **Vercel:** Add New → Project → import the GitHub repository. Leave **Root Directory** as the repository root and **Framework Preset** as *Other*; the build settings come from `vercel.json`.
+4. **Environment Variables** (Production): `NODE_ENV=production`, `DATABASE_URL`, `CLIENT_ORIGIN=https://<your-project>.vercel.app`, `TRUST_PROXY_HOPS=1`, `DB_POOL_MAX=3`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CRON_SECRET`, the Gemini and Groq keys and models, the three `ADMIN_` values, `CONTACT_LINKEDIN_URL`, `CONTACT_EMAIL`, `ALLOW_REGISTRATION=true`.
+5. **Deploy.** Then open `https://<your-project>.vercel.app/api/v1/health`; it should show `"status":"ok"`. If the address Vercel gave you differs from `CLIENT_ORIGIN`, fix the variable and redeploy.
+6. **First job collection:** in `/admin` → Job collection, press **Run now** once.
+7. **Second daily refresh (optional):** on cron-job.org create a job for `https://<your-project>.vercel.app/api/v1/cron/discovery` at 20:00 (Asia/Kolkata), and under Advanced add the header `Authorization: Bearer <your CRON_SECRET>`.
+
+If the deploy says the function duration is too long, open the project's Settings → Functions and make sure **Fluid Compute** is on (it allows up to 300 seconds on Hobby).
 
 ---
 

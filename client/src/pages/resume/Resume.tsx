@@ -11,7 +11,7 @@ import { errorText } from '@/hooks/useApiError';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useExplore } from '@/hooks/useExplore';
 
-const MAX_MB = 5;
+const MAX_MB = 4;
 
 function UploadCard() {
   const t = S.resume;

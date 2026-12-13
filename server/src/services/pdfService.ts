@@ -1,7 +1,7 @@
 import puppeteer, { type Browser } from 'puppeteer';
 import { ConcurrencyQueue } from '../ai/queue.js';
 import { AppError } from '../utils/errors.js';
-import { env } from '../config/env.js';
+import { env, isServerless } from '../config/env.js';
 import { logger } from '../config/logger.js';
 
 /**
@@ -15,11 +15,21 @@ const queue = new ConcurrencyQueue(2, {
 });
 let browserPromise: Promise<Browser> | null = null;
 
+/** Vercel has no Chrome: use the small serverless build of the same Chromium version (@sparticuz/chromium). */
+async function launchOptions() {
+  if (isServerless) {
+    const { default: chromium } = await import('@sparticuz/chromium');
+    chromium.setGraphicsMode = false;
+    return { headless: true, args: chromium.args, executablePath: await chromium.executablePath() };
+  }
+  const asRoot = env.CHROME_NO_SANDBOX || (typeof process.getuid === 'function' && process.getuid() === 0);
+  return { headless: true, args: asRoot ? ['--no-sandbox', '--disable-setuid-sandbox'] : [] };
+}
+
 function getBrowser(): Promise<Browser> {
   if (!browserPromise) {
-    const asRoot = env.CHROME_NO_SANDBOX || (typeof process.getuid === 'function' && process.getuid() === 0);
-    browserPromise = puppeteer
-      .launch({ headless: true, args: asRoot ? ['--no-sandbox', '--disable-setuid-sandbox'] : [] })
+    browserPromise = launchOptions()
+      .then((o) => puppeteer.launch(o))
       .then((b) => {
         b.on('disconnected', () => {
           browserPromise = null;

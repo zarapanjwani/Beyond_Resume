@@ -16,6 +16,7 @@ import { interviewRouter } from './interview.js';
 import { jobsRouter } from './jobs.js';
 import { adminRouter } from './admin.js';
 import { clientErrorsRouter } from './clientErrors.js';
+import { cronRouter } from './cron.js';
 
 /**
  * Root API router mounted at /api/v1.
@@ -24,6 +25,7 @@ import { clientErrorsRouter } from './clientErrors.js';
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
+apiRouter.use('/cron', cronRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/me', meRouter);
 apiRouter.use('/profile', profileRouter);

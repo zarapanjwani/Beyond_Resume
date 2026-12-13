@@ -119,8 +119,9 @@ export function runDiscovery(trigger: RunTrigger, opts: { f?: Fetcher; sourceId?
 }
 
 /** Stops runs left "running" by a crash or restart, so the admin page shows the truth. */
-export async function closeStaleRuns(): Promise<void> {
-  await pool.query("UPDATE discovery_runs SET status='failed', finished_at=now() WHERE status='running'");
+export async function closeStaleRuns(olderThanMinutes = 0): Promise<void> {
+  // On serverless, another instance may be running a job right now: only close runs older than a function can live.
+  await pool.query("UPDATE discovery_runs SET status='failed', finished_at=now() WHERE status='running' AND started_at < now() - make_interval(mins => $1)", [olderThanMinutes]);
 }
 
 /* ------------------------------------------------------------------ schedule */

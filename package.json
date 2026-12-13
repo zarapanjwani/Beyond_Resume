@@ -1,0 +1,13 @@
+{
+  "name": "beyond-resume",
+  "private": true,
+  "type": "module",
+  "description": "Beyond Resume: website (client/) and API (server/). This file only tells Vercel how to build both.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "install:all": "npm ci --prefix client && npm ci --prefix server",
+    "build": "npm run build --prefix client && npm run build --prefix server"
+  }
+}

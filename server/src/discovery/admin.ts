@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { keepAlive } from '../utils/keepAlive.js';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db/pool.js';
 import { AppError, notFound } from '../utils/errors.js';
@@ -33,7 +34,7 @@ export async function dashboard() {
 /** Starts a run in the background. The admin page polls the dashboard for the result. */
 export function startRun(sourceId?: number) {
   const r = runDiscovery('manual', { sourceId });
-  r.done.catch(() => undefined);
+  keepAlive(r.done); // serverless: keep running after the reply
   return { started: r.started, message: r.started ? 'Discovery started.' : 'A run is already in progress.' };
 }
 
