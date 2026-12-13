@@ -10,7 +10,11 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default(process.env.VERCEL ? 'production' : 'development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CLIENT_ORIGIN: z.string().url(),
-  DATABASE_URL: z.string().min(1),
+  // Forgives the usual copy slips: a "psql '...'" snippet, quotes, or "DATABASE_URL=" pasted into the value.
+  DATABASE_URL: z.string().min(1)
+    .transform((v) => v.trim().replace(/^DATABASE_URL\s*=\s*/i, '').replace(/^psql\s+/i, '').replace(/^(['"])(.*)\1$/, '$2').trim())
+    .refine((v) => /^postgres(ql)?:\/\/[^\s]+$/i.test(v), 'must look like postgresql://user:password@host/dbname?sslmode=require')
+    .refine((v) => !process.env.VERCEL || !/@(localhost|127\.0\.0\.1)(:|\/)/i.test(v), 'points to localhost; on Vercel use your Neon connection string'),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
   ACCESS_TOKEN_TTL_MIN: z.coerce.number().int().positive().default(15),
