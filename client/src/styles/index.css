@@ -1,0 +1,80 @@
+@import './tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+  body { @apply bg-bg text-fg font-sans antialiased; min-width: 320px; font-feature-settings: 'kern', 'liga'; }
+  :focus-visible { outline: 2px solid rgb(var(--ring)); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: rgb(var(--gilt) / 0.3); }
+  h1, h2 { @apply font-display; font-weight: 400; letter-spacing: -0.01em; }
+  h1 { @apply text-[1.75rem] leading-tight sm:text-[2.125rem]; }
+  h2 { @apply text-xl leading-snug; }
+  h3 { @apply text-base font-semibold; }
+  button, [role='button'], a, summary, label[for], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  /* Surfaces */
+  .card { @apply rounded-2xl border border-border bg-surface shadow-card; }
+  .card-interactive { @apply transition duration-200 ease-ledger hover:-translate-y-0.5 hover:border-gilt/60 hover:shadow-lift active:translate-y-0; }
+  /* A framed panel: a fine gilt rule set inside the border, used for the moments that matter. */
+  .card-framed { @apply relative; }
+  .card-framed::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgb(var(--gilt) / 0.42); border-radius: calc(0.875rem - 4px); pointer-events: none; }
+  .panel { @apply rounded-xl border border-border bg-surface-2/60; }
+
+  /* Type helpers */
+  .eyebrow { @apply text-2xs font-semibold uppercase tracking-[0.14em] text-gilt-ink; }
+  .stat-num { @apply font-display tabular-nums leading-none; }
+  .ledger-rule { @apply relative pb-3; }
+  .ledger-rule::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, rgb(var(--gilt) / 0.65), rgb(var(--rule) / 0.6) 30%, transparent); }
+  .link { @apply font-semibold text-primary underline decoration-gilt/60 decoration-1 underline-offset-4 transition hover:decoration-primary; }
+
+  /* Inputs */
+  .input-base { @apply w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-fg shadow-[inset_0_1px_1px_rgb(var(--shadow)/0.03)] placeholder:text-muted/70 transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60; }
+
+  /* Selectable pill and card (rounds, difficulty, levels, templates, welcome answers) */
+  .option { @apply rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-fg transition duration-200 hover:border-primary/50 hover:bg-surface-2; }
+  .option-selected { @apply border-primary bg-primary-soft text-primary shadow-[inset_0_0_0_1px_rgb(var(--primary))] hover:bg-primary-soft; }
+
+  /* Chips */
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-fg; }
+
+  .skeleton { @apply relative overflow-hidden rounded-lg bg-surface-2; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--fg) / 0.06), transparent); animation: shimmer 1.4s infinite; }
+
+  /* Paper texture for hero areas: fine ruled lines, no image needed */
+  .paper-lines { background-image: repeating-linear-gradient(180deg, transparent 0 31px, rgb(var(--rule) / 0.35) 31px 32px); }
+  .grain { background-image: radial-gradient(rgb(var(--fg) / 0.035) 1px, transparent 1px); background-size: 3px 3px; }
+
+  /* Flip cards: 3D rotation, accessible because both faces stay in the DOM */
+  .flip { perspective: 1400px; }
+  .flip-inner { @apply relative h-full w-full; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.22,.8,.24,1); }
+  .flip-face { @apply absolute inset-0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip-back { transform: rotateY(180deg); }
+  .flip[data-flipped='true'] .flip-inner { transform: rotateY(180deg); }
+  .flip-x .flip-back { transform: rotateX(180deg); }
+  .flip-x[data-flipped='true'] .flip-inner { transform: rotateX(180deg); }
+}
+
+/* Caslon Display ships one weight: never fake a bold. */
+h1, h2, .font-display { font-synthesis: none; }
+
+/* Markdown in the chatbot */
+.md { @apply text-sm leading-relaxed; overflow-wrap: anywhere; }
+.md > * + * { @apply mt-3; }
+.md ul { @apply list-disc pl-5; } .md ol { @apply list-decimal pl-5; } .md li + li { @apply mt-1; }
+.md a { @apply text-primary underline decoration-gilt/60 underline-offset-2; } .md h1, .md h2, .md h3 { @apply font-sans font-semibold text-base; }
+.md code { @apply rounded bg-surface-2 px-1 py-0.5 text-[0.85em]; }
+.md pre code { @apply bg-transparent p-0; }
+.md table { @apply w-full border-collapse text-xs; } .md th, .md td { @apply border border-border px-2 py-1 text-left; }
+.md blockquote { @apply border-l-2 border-gilt pl-3 text-muted; }
+
+@keyframes deck-fill { from { width: 0; } to { width: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

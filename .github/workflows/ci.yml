@@ -1,0 +1,46 @@
+# Runs on every push and pull request once this folder is a GitHub repository.
+# Unit tests need no database or AI keys (see server/vitest.config.ts).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Dependency audit (production deps, high and above)
+        run: npm audit --omit=dev --audit-level=high
+
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run build
+      - name: Dependency audit (report only until react-router is moved to v7)
+        run: npm audit --omit=dev --audit-level=high || echo "::warning::client has known dependency advisories, see docs/SDLC-REVIEW.md"

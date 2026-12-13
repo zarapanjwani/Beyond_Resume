@@ -1,0 +1,88 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+/**
+ * All environment variables are validated once at startup.
+ * If anything required is missing or malformed the server refuses to boot (fail fast).
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  CLIENT_ORIGIN: z.string().url(),
+  DATABASE_URL: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_MIN: z.coerce.number().int().positive().default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  /** Each key setting may hold one key, or several separated by commas. Backup keys are used when the first one fails. */
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_API_KEY_2: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().optional().default(''),
+  GROQ_API_KEY: z.string().optional().default(''),
+  GROQ_API_KEY_2: z.string().optional().default(''),
+  /** One model name, or several separated by commas (tried in order). */
+  GROQ_MODEL: z.string().optional().default(''),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+  AI_MAX_CONCURRENCY: z.coerce.number().int().positive().default(3),
+  MAX_PDF_MB: z.coerce.number().positive().default(5),
+  /** Folder with the built website. If it exists the API server also serves the website (one service to deploy). */
+  CLIENT_DIST: z.string().default('../client/dist'),
+  /**
+   * How many proxies sit in front of the server in production, so req.ip is the visitor's real IP
+   * (rate limits and lockouts are per IP). 1 = the host's own proxy (Render, Docker host).
+   * 2 = Vercel in front of Render (the website forwards /api to the server).
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  /** Set to true in containers where Chrome cannot create its own sandbox. */
+  CHROME_NO_SANDBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+  /** Admin area. Switched off (404) unless ALL four admin values are set. Kept in env, never in the database. */
+  ADMIN_EMAIL: z.string().trim().toLowerCase().optional().default(''),
+  ADMIN_PASSWORD_HASH: z.string().optional().default('').transform((v) => v.trim().replace(/^(['"])(.*)\1$/, '$2')),
+  /** No longer used (admin sign-in is email + password). Still accepted so an old .env keeps working. */
+  ADMIN_TOTP_SECRET: z.string().trim().optional().default(''),
+  ADMIN_JWT_SECRET: z.string().optional().default(''),
+  /** Optional comma separated list of IPs allowed to open the admin area. */
+  ADMIN_IP_ALLOWLIST: z.string().optional().default(''),
+  /** false = nobody can create a new user account (existing accounts still log in). On by default. */
+  ALLOW_REGISTRATION: z.enum(['true', 'false']).optional().default('true').transform((v) => v === 'true'),
+  /** Job discovery: collect jobs on a schedule (on by default, off in tests). Times are HH:MM in DISCOVERY_TIMEZONE. */
+  DISCOVERY_ENABLED: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? process.env['NODE_ENV'] !== 'test' : v === 'true')),
+  DISCOVERY_TIMES: z.string().default('08:00,20:00'),
+  DISCOVERY_TIMEZONE: z.string().default('Asia/Kolkata').refine((tz) => { try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return true; } catch { return false; } }, 'must be a time zone such as Asia/Kolkata'),
+  /** Your contact links, shown to users in the small "Contact" box. Either may be left empty. */
+  CONTACT_LINKEDIN_URL: z.string().url().refine((u) => /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(u), 'must be a https://www.linkedin.com/... link').optional().or(z.literal('')).default(''),
+  CONTACT_EMAIL: z.string().trim().email().optional().or(z.literal('')).default(''),
+}).superRefine((v, ctx) => {
+  const adminSet = [v.ADMIN_EMAIL, v.ADMIN_PASSWORD_HASH, v.ADMIN_JWT_SECRET].filter(Boolean).length;
+  if (adminSet > 0 && adminSet < 3) ctx.addIssue({ code: 'custom', path: ['ADMIN_EMAIL'], message: 'set all of ADMIN_EMAIL, ADMIN_PASSWORD_HASH, ADMIN_JWT_SECRET, or none' });
+  // Three values make up the admin config (the old TOTP secret was removed). This used to say 4, so these checks never ran.
+  if (adminSet === 3) {
+    if (!/^\$2[aby]\$\d{2}\$.{53}$/.test(v.ADMIN_PASSWORD_HASH)) ctx.addIssue({ code: 'custom', path: ['ADMIN_PASSWORD_HASH'], message: 'must be a bcrypt hash (run npm run admin:setup)' });
+    if (v.ADMIN_JWT_SECRET.length < 32) ctx.addIssue({ code: 'custom', path: ['ADMIN_JWT_SECRET'], message: 'must be at least 32 characters' });
+    if ([v.JWT_ACCESS_SECRET, v.JWT_REFRESH_SECRET].includes(v.ADMIN_JWT_SECRET)) ctx.addIssue({ code: 'custom', path: ['ADMIN_JWT_SECRET'], message: 'must differ from the user token secrets' });
+  }
+  if (v.JWT_ACCESS_SECRET === v.JWT_REFRESH_SECRET) {
+    ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must be different from JWT_ACCESS_SECRET' });
+  }
+  if (v.NODE_ENV === 'production') {
+    if (!v.CLIENT_ORIGIN.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['CLIENT_ORIGIN'], message: 'must start with https:// in production' });
+    if (/change_me|changeme|secret_here/i.test(v.JWT_ACCESS_SECRET + v.JWT_REFRESH_SECRET)) {
+      ctx.addIssue({ code: 'custom', path: ['JWT_ACCESS_SECRET'], message: 'looks like a placeholder, use a random value' });
+    }
+  }
+});
+
+const parsed = schema.safeParse(process.env);
+
+if (!parsed.success) {
+  const problems = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
+  // Logger is not available yet (it depends on env), so use stderr directly.
+  console.error(`\nInvalid or missing environment variables:\n${problems}\n`);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export const isProd = env.NODE_ENV === 'production';
+export const adminEnabled = Boolean(env.ADMIN_EMAIL && env.ADMIN_PASSWORD_HASH && env.ADMIN_JWT_SECRET);

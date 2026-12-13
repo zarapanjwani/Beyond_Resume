@@ -1,0 +1,90 @@
+/*
+ * Level path for the roadmap. Nodes are chunky "coins": a lit face sitting on a darker edge,
+ * so they read as physical buttons that press down. Colours come from the theme tokens,
+ * so light and dark themes both work. Global reduced-motion rules stop every animation here.
+ */
+.rg-node {
+  --face: var(--surface-2);
+  --ink: var(--muted);
+  --edge: rgb(var(--shadow) / 0.35);
+  --depth: 7px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 70px;
+  border-radius: 50%;
+  color: rgb(var(--ink));
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 24%, rgb(255 255 255 / 0.34), transparent 70%),
+    rgb(var(--face));
+  box-shadow: 0 var(--depth) 0 var(--edge), 0 calc(var(--depth) + 8px) 16px -6px rgb(var(--shadow) / 0.4);
+  transform: translateY(0);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, filter 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.rg-node:focus-visible { border-radius: 50%; outline-offset: 10px; }
+.rg-node:hover:not([aria-disabled='true']) { transform: translateY(-2px); box-shadow: 0 calc(var(--depth) + 2px) 0 var(--edge), 0 calc(var(--depth) + 12px) 20px -6px rgb(var(--shadow) / 0.4); filter: brightness(1.06); }
+.rg-node:active:not([aria-disabled='true']) { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--edge), 0 2px 4px rgb(var(--shadow) / 0.3); }
+.rg-node[aria-disabled='true'] { cursor: not-allowed; }
+.rg-node[aria-disabled='true']:active { transform: translateX(2px); }
+
+.rg-node[data-state='locked'] { --face: var(--surface-2); --ink: var(--muted); }
+.rg-node[data-state='current'] { --face: var(--primary); --ink: var(--primary-fg); }
+.rg-node[data-state='cleared'] { --face: var(--success); --ink: var(--success-fg); }
+.rg-node[data-state='final'] { --face: var(--gilt); --ink: 20 24 20; }
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .rg-node { --edge: color-mix(in srgb, rgb(var(--face)) 62%, black); }
+  .rg-node[data-state='locked'] { --edge: color-mix(in srgb, rgb(var(--border)) 80%, black); }
+}
+
+/* Glow and a slow breathing ring on the level you are on */
+.rg-node[data-current='true']::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 3px solid rgb(var(--gilt) / 0.75);
+  box-shadow: 0 0 22px 4px rgb(var(--gilt) / 0.35);
+  pointer-events: none;
+}
+.rg-node[data-current='true']::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 3px solid rgb(var(--gilt) / 0.5);
+  animation: rg-breathe 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes rg-breathe { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.16); opacity: 0; } }
+
+/* "Start" flag above the current node */
+.rg-flag {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: rg-bob 2.4s ease-in-out infinite;
+}
+.rg-flag::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: rgb(var(--gilt));
+}
+@keyframes rg-bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -4px); } }
+
+/* The board the path sits on */
+.rg-board {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgb(var(--gilt) / 0.10), transparent 70%),
+    radial-gradient(rgb(var(--fg) / 0.05) 1px, transparent 1px);
+  background-size: auto, 14px 14px;
+}

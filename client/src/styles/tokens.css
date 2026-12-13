@@ -1,0 +1,32 @@
+/* Oxford Ledger design tokens. Values are "R G B" so Tailwind can add opacity and charts can read rgb(var(--x)). */
+:root, [data-theme='light'] {
+  /* paper and ink */
+  /* Higher-contrast paper: a deeper page so white cards stand off it, near-black ink, firm rules. */
+  --bg: 238 236 229; --surface: 255 255 255; --surface-2: 232 230 222; --border: 200 196 183; --rule: 196 178 136;
+  --fg: 10 20 17; --muted: 62 72 68;
+  /* Oxford green: actions and brand */
+  --primary: 20 45 40; --primary-fg: 250 249 245; --primary-soft: 218 231 226;
+  /* gilt: rules, seals, highlights. gilt-ink is the text-safe shade */
+  --gilt: 176 138 50; --gilt-ink: 112 82 18; --gilt-soft: 245 235 208;
+  /* oxblood: editorial emphasis */
+  --oxblood: 122 46 46; --oxblood-soft: 246 232 229;
+  --success: 40 102 60; --success-soft: 226 240 229; --success-fg: 255 255 255;
+  --warning: 146 92 14; --warning-soft: 250 239 214; --warning-fg: 255 255 255;
+  --danger: 180 35 24; --danger-soft: 252 231 228; --danger-fg: 255 255 255;
+  --ring: 130 99 30; --shadow: 20 33 30; --scrim: 10 18 16;
+  --sidebar: 22 48 43; --sidebar-fg: 236 233 222; --sidebar-muted: 168 184 176;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg: 12 20 18; --surface: 20 31 28; --surface-2: 27 41 37; --border: 42 58 53; --rule: 74 76 58;
+  --fg: 236 233 224; --muted: 160 168 161;
+  --primary: 214 182 108; --primary-fg: 16 24 22; --primary-soft: 46 43 30;
+  --gilt: 214 182 108; --gilt-ink: 224 194 124; --gilt-soft: 46 43 30;
+  --oxblood: 226 142 130; --oxblood-soft: 62 33 31;
+  --success: 132 200 150; --success-soft: 24 50 35; --success-fg: 12 20 18;
+  --warning: 232 182 96; --warning-soft: 58 45 18; --warning-fg: 12 20 18;
+  --danger: 248 124 110; --danger-soft: 70 27 24; --danger-fg: 12 20 18;
+  --ring: 214 182 108; --shadow: 0 0 0; --scrim: 0 0 0;
+  --sidebar: 15 25 22; --sidebar-fg: 236 233 224; --sidebar-muted: 150 160 152;
+  color-scheme: dark;
+}

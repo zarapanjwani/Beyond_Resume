@@ -1,0 +1,10 @@
+{
+  "hr": [
+    { "id": "hr-1", "question": "Tell me about yourself and what led you to apply for this role.", "complexity": "medium", "keyConcepts": ["background", "education", "skills", "motivation", "goals"], "followUps": ["What is one achievement from your background you are most proud of?"] },
+    { "id": "hr-2", "question": "What are your biggest strengths, and what is one weakness you are working on?", "complexity": "medium", "keyConcepts": ["strength", "example", "weakness", "improvement", "self-awareness"], "followUps": ["Can you give an example of how that strength helped you in a project or at work?"] },
+    { "id": "hr-3", "question": "Describe a challenge you faced in a project or at work and how you handled it.", "complexity": "complex", "keyConcepts": ["situation", "task", "action", "result", "learning"], "followUps": ["What exactly was your own responsibility in solving it?", "What would you do differently next time?"] },
+    { "id": "hr-4", "question": "How do you handle tight deadlines or many tasks at the same time?", "complexity": "medium", "keyConcepts": ["prioritise", "plan", "communicate", "deadline", "time management"], "followUps": ["Tell me about a time you actually had to do this."] },
+    { "id": "hr-5", "question": "Tell me about a time you disagreed with a teammate. How did you resolve it?", "complexity": "complex", "keyConcepts": ["listen", "communicate", "compromise", "respect", "outcome"], "followUps": ["What did you learn from that situation?"] }
+  ],
+  "technical": {}
+}
