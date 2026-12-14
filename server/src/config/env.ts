@@ -9,7 +9,8 @@ import { z } from 'zod';
 export function isTransactionPooler(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.port === '6543' || /pgbouncer=true/i.test(u.search);
+    // Supabase transaction pooler: port 6543. Neon pooled address: "-pooler" in the host name.
+    return u.port === '6543' || /-pooler\./i.test(u.hostname) || /pgbouncer=true/i.test(u.search);
   } catch {
     return false;
   }
@@ -97,10 +98,10 @@ const schema = z.object({
     ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must be different from JWT_ACCESS_SECRET' });
   }
   if (isTransactionPooler(v.DATABASE_URL) && !v.DATABASE_SESSION_URL) {
-    ctx.addIssue({ code: 'custom', path: ['DATABASE_SESSION_URL'], message: 'DATABASE_URL is a transaction pooler (port 6543), so also set DATABASE_SESSION_URL to the session pooler address (same, with port 5432)' });
+    ctx.addIssue({ code: 'custom', path: ['DATABASE_SESSION_URL'], message: 'DATABASE_URL is a pooled address (Supabase port 6543 or Neon -pooler), so also set DATABASE_SESSION_URL: Supabase session pooler (port 5432) or Neon direct address (no -pooler)' });
   }
   if (v.DATABASE_SESSION_URL && isTransactionPooler(v.DATABASE_SESSION_URL)) {
-    ctx.addIssue({ code: 'custom', path: ['DATABASE_SESSION_URL'], message: 'must be the session pooler (port 5432), not the transaction pooler (port 6543)' });
+    ctx.addIssue({ code: 'custom', path: ['DATABASE_SESSION_URL'], message: 'must not be a pooled address: use the Supabase session pooler (port 5432) or the Neon direct address (no -pooler)' });
   }
   if (v.CRON_SECRET && v.CRON_SECRET.length < 24) ctx.addIssue({ code: 'custom', path: ['CRON_SECRET'], message: 'must be at least 24 characters (make one with the same command as the JWT secrets)' });
   if (v.NODE_ENV === 'production') {

@@ -15,6 +15,7 @@
     "test": "vitest run",
     "e2e": "tsx scripts/e2e.mts",
     "mark-test": "tsx scripts/testAccounts.mts",
+    "move:neon": "tsx scripts/move-to-neon.mts",
     "admin:setup": "tsx scripts/admin-setup.mts"
   },
   "dependencies": {

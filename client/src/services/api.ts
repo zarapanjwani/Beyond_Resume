@@ -45,16 +45,44 @@ async function parse<T>(res: Response): Promise<T> {
 
 export type RequestOptions = { body?: unknown; form?: FormData; signal?: AbortSignal };
 
+/**
+ * When the server is busy (many visitors at once) it answers 503 UNAVAILABLE without having done
+ * anything, so the request is sent again after a pause: the visitor sees a longer load, not an error.
+ * Reading requests (GET) are also retried after a network blip or a host error (502/504, or a crashed
+ * serverless call). Changes (POST etc.) are only retried on UNAVAILABLE, so nothing is done twice.
+ */
+const RETRY_FOR_MS = 90_000;
+const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+});
+
+async function isServerBusy(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try { return (await res.clone().json())?.error?.code === 'UNAVAILABLE'; } catch { return false; }
+}
+
 async function send(method: string, path: string, opts: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body); }
-  try {
-    return await fetch(`${BASE}${path}`, { method, headers, body, credentials: 'include', signal: opts.signal });
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiError('NETWORK', 'We could not finish that just now. Please try again in a moment.', 0);
+  const reading = method === 'GET';
+  const until = Date.now() + RETRY_FOR_MS;
+  for (let wait = 1_000; ; wait = Math.min(wait * 1.6, 8_000)) {
+    const delay = wait + Math.random() * 500;
+    const canWait = Date.now() + delay < until;
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}${path}`, { method, headers, body, credentials: 'include', signal: opts.signal });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') throw err;
+      if (reading && canWait) { await pause(delay, opts.signal); continue; }
+      throw new ApiError('NETWORK', 'We could not finish that just now. Please try again in a moment.', 0);
+    }
+    const hostError = reading && (res.status === 502 || res.status === 504 || (res.status === 500 && res.headers.has('x-vercel-error')));
+    if (canWait && (hostError || (await isServerBusy(res)))) { await pause(delay, opts.signal); continue; }
+    return res;
   }
 }
 

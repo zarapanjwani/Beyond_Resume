@@ -4,6 +4,7 @@ import { AppError } from '../utils/errors.js';
 import { zodFields } from './validate.js';
 import { logger } from '../config/logger.js';
 import { logError } from '../services/errorLogService.js';
+import { isBusyError } from '../db/pool.js';
 
 /** Problems users actually hit. Plain validation mistakes and sign-in noise are left out. */
 const LOGGED_CODES = new Set(['INSUFFICIENT_CREDITS', 'DAILY_LIMIT_REACHED', 'FILE_INVALID', 'NO_RESUME', 'RATE_LIMITED', 'AI_UNAVAILABLE', 'AI_INVALID_OUTPUT', 'BUSY', 'CONFLICT']);
@@ -41,6 +42,14 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return void res.status(status).json({
       error: { code: 'VALIDATION_ERROR', message: status === 413 ? 'Request is too large.' : 'Invalid request.' },
     });
+  }
+
+  // Database still full after waiting (see db/pool.ts). Nothing was saved, so the browser may safely
+  // send the request again: it waits and retries on UNAVAILABLE instead of showing an error.
+  if (isBusyError(err)) {
+    logger.warn({ method: req.method, url: req.originalUrl }, 'Database busy after waiting');
+    res.setHeader('Retry-After', '3');
+    return void res.status(503).json({ error: { code: 'UNAVAILABLE', message: 'Many people are using the app right now. Please try again in a minute.' } });
   }
 
   logger.error({ err, method: req.method, url: req.originalUrl }, 'Unhandled error');
