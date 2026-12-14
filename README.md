@@ -505,6 +505,10 @@ Steps:
 6. **First job collection:** in `/admin` → Job collection, press **Run now** once.
 7. **Second daily refresh (optional):** on cron-job.org create a job for `https://<your-project>.vercel.app/api/v1/cron/discovery` at 20:00 (Asia/Kolkata), and under Advanced add the header `Authorization: Bearer <your CRON_SECRET>`.
 
+### Load test: 60 users at once
+
+`npm run load:60` (in `server/`) starts 6 server copies that run exactly like Vercel copies, then 60 users sign up at the same moment and each does something different: job search, a technical interview, a 30-question aptitude test, AI chat, a JD match, or browsing their pages. The AI is faked (no quota used); the database is the real one. Every account it makes is a test account and is deleted at the end, and the number of real users must stay the same. It prints how many users finished without any error, response times, and every error seen. Set `LOAD_DATABASE_URL` / `LOAD_SESSION_URL` to test the pooled addresses Vercel uses, and `LOAD_USERS` for another number of users.
+
 ### Moving the data to Neon (from Supabase or any Postgres)
 
 Everything (users, resumes, interviews, chats, jobs, credits) is copied in one go; the old database is only read.

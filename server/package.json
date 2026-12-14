@@ -16,6 +16,7 @@
     "e2e": "tsx scripts/e2e.mts",
     "mark-test": "tsx scripts/testAccounts.mts",
     "move:neon": "tsx scripts/move-to-neon.mts",
+    "load:60": "node --import tsx scripts/load60.mts",
     "admin:setup": "tsx scripts/admin-setup.mts"
   },
   "dependencies": {
