@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool } from './pool.js';
+import { lockPool, pool } from './pool.js';
 import { logger } from '../config/logger.js';
 
 const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../migrations');
@@ -12,8 +12,10 @@ const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
  * and records them in schema_migrations so they only ever run once.
  */
 export async function runMigrations(): Promise<string[]> {
+  // Nearly every start finds nothing to do: then no lock (and no extra connection) is needed at all.
+  if (!(await hasPending())) return [];
   // Two servers (or two Vercel instances) starting together must not apply the same file twice.
-  const lock = await pool.connect();
+  const lock = await lockPool.connect();
   try {
     await lock.query('SELECT pg_advisory_lock(7253001)');
     return await applyPending();
@@ -21,6 +23,15 @@ export async function runMigrations(): Promise<string[]> {
     await lock.query('SELECT pg_advisory_unlock(7253001)').catch(() => undefined);
     lock.release();
   }
+}
+
+async function hasPending(): Promise<boolean> {
+  const files = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql'));
+  const t = await pool.query<{ ok: boolean }>("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS ok");
+  if (!t.rows[0]?.ok) return true;
+  const { rows } = await pool.query<{ name: string }>('SELECT name FROM schema_migrations');
+  const done = new Set(rows.map((r) => r.name));
+  return files.some((f) => !done.has(f));
 }
 
 async function applyPending(): Promise<string[]> {

@@ -5,6 +5,16 @@ import { z } from 'zod';
  * All environment variables are validated once at startup.
  * If anything required is missing or malformed the server refuses to boot (fail fast).
  */
+/** A transaction pooler hands each query to any free connection, so session settings and locks do not stick. */
+export function isTransactionPooler(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.port === '6543' || /pgbouncer=true/i.test(u.search);
+  } catch {
+    return false;
+  }
+}
+
 const schema = z.object({
   // On Vercel an unset NODE_ENV means production (Vercel does not set it for functions).
   NODE_ENV: z.enum(['development', 'test', 'production']).default(process.env.VERCEL ? 'production' : 'development'),
@@ -41,7 +51,16 @@ const schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   /** Set to true in containers where Chrome cannot create its own sandbox. */
   CHROME_NO_SANDBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  /**
+   * Optional second address for the few jobs that hold a database lock for a while (setting up tables on
+   * start, the job collection run). Needed when DATABASE_URL is a transaction pooler (Supabase port 6543),
+   * which serves many users at once but cannot hold such locks. Use the session pooler (port 5432) here.
+   */
+  DATABASE_SESSION_URL: z.string().trim().optional().default('')
+    .transform((v) => v.replace(/^DATABASE_SESSION_URL\s*=\s*/i, '').replace(/^psql\s+/i, '').replace(/^(['"])(.*)\1$/, '$2').trim())
+    .refine((v) => v === '' || /^postgres(ql)?:\/\/[^\s]+$/i.test(v), 'must look like postgresql://user:password@host:5432/dbname'),
+  // Vercel runs many copies at once that share the database's connection limit, so each one keeps few.
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(process.env.VERCEL ? 3 : 10),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   /** Admin area. Switched off (404) unless ALL four admin values are set. Kept in env, never in the database. */
   ADMIN_EMAIL: z.string().trim().toLowerCase().optional().default(''),
@@ -76,6 +95,12 @@ const schema = z.object({
   }
   if (v.JWT_ACCESS_SECRET === v.JWT_REFRESH_SECRET) {
     ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must be different from JWT_ACCESS_SECRET' });
+  }
+  if (isTransactionPooler(v.DATABASE_URL) && !v.DATABASE_SESSION_URL) {
+    ctx.addIssue({ code: 'custom', path: ['DATABASE_SESSION_URL'], message: 'DATABASE_URL is a transaction pooler (port 6543), so also set DATABASE_SESSION_URL to the session pooler address (same, with port 5432)' });
+  }
+  if (v.DATABASE_SESSION_URL && isTransactionPooler(v.DATABASE_SESSION_URL)) {
+    ctx.addIssue({ code: 'custom', path: ['DATABASE_SESSION_URL'], message: 'must be the session pooler (port 5432), not the transaction pooler (port 6543)' });
   }
   if (v.CRON_SECRET && v.CRON_SECRET.length < 24) ctx.addIssue({ code: 'custom', path: ['CRON_SECRET'], message: 'must be at least 24 characters (make one with the same command as the JWT secrets)' });
   if (v.NODE_ENV === 'production') {

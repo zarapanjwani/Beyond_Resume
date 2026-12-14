@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { pool, withTransaction } from '../db/pool.js';
+import { lockPool, pool, withTransaction } from '../db/pool.js';
 import { CONNECTORS, DEFAULT_SOURCES, type SourceRow } from './connectors.js';
 import { clip, normalizeJob, type JobRecord } from './normalize.js';
 import { expireByAge, loadRoleDefs, storeJobs } from './store.js';
@@ -73,7 +73,8 @@ async function runSource(s: SourceRow, runId: number, f: Fetcher, force: boolean
 /* ------------------------------------------------------------------ a whole run */
 
 async function doRun(trigger: RunTrigger, f: Fetcher, onlySourceId?: number): Promise<RunSummary> {
-  const lock = await pool.connect();
+  // The lock lives on its own connection (lockPool), which a transaction pooler could not keep.
+  const lock = await lockPool.connect();
   try {
     const got = await lock.query<{ ok: boolean }>('SELECT pg_try_advisory_lock($1) AS ok', [LOCK_KEY]);
     if (!got.rows[0]!.ok) throw new Error('Another discovery run is in progress.');

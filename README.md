@@ -364,7 +364,8 @@ These live in `server/.env` locally (see `server/.env.example`), or in the host'
 | `ADMIN_IP_ALLOWLIST` | no | comma-separated IPs allowed to open admin |
 | `ALLOW_REGISTRATION` | no | `false` closes new sign-ups |
 | `CRON_SECRET` | on Vercel | 24+ random characters; protects `GET /api/v1/cron/discovery`, which refreshes jobs on serverless hosting. Empty = endpoint off |
-| `DB_POOL_MAX` | no | database connections per server instance, default 10 (use 3 on Vercel) |
+| `DB_POOL_MAX` | no | database connections per server instance, default 10 (3 on Vercel) |
+| `DATABASE_SESSION_URL` | only with a transaction pooler | session-pooler address (port 5432) used for the two database locks (table setup, job collection). Required when `DATABASE_URL` is a transaction pooler (port 6543) |
 | `CONTACT_LINKEDIN_URL`, `CONTACT_EMAIL` | no | shown in the Contact box; empty hides them |
 
 AI model names change often, so they are not hard-coded. Use models that are currently on each provider's free tier.
@@ -491,10 +492,13 @@ What changes on Vercel (free Hobby plan):
 
 Steps:
 
-1. **Database:** create a Neon project (Step 2 above) and copy the direct connection string (pooling off, `?sslmode=require`).
+1. **Database (Supabase, for many users at once):** create a free Supabase project. Under **Connect → Connection String**, copy two addresses and put your database password in both (letters and numbers only):
+   - `DATABASE_URL` = **Transaction pooler** (port **6543**), ending in `?sslmode=require&uselibpqcompat=true`. It lets hundreds of visitors share the database.
+   - `DATABASE_SESSION_URL` = **Session pooler** (port **5432**), same ending. Used only for the short database locks.
+   Do not use the *Direct connection* on Vercel: it is IPv6 only and Vercel cannot reach it. (On your own computer the direct address is fine.) A Neon direct string with pooling off also works, without `DATABASE_SESSION_URL`.
 2. **Secrets:** make three random strings with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` (two JWT secrets and `CRON_SECRET`), and run `npm run admin:setup` in `server/` for the admin lines.
 3. **Vercel:** Add New → Project → import the GitHub repository. Leave **Root Directory** as the repository root and **Framework Preset** as *Other*; the build settings come from `vercel.json`.
-4. **Environment Variables** (Production): `NODE_ENV=production`, `DATABASE_URL`, `CLIENT_ORIGIN=https://<your-project>.vercel.app`, `TRUST_PROXY_HOPS=1`, `DB_POOL_MAX=3`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CRON_SECRET`, the Gemini and Groq keys and models, the three `ADMIN_` values, `CONTACT_LINKEDIN_URL`, `CONTACT_EMAIL`, `ALLOW_REGISTRATION=true`.
+4. **Environment Variables** (Production): `NODE_ENV=production`, `DATABASE_URL`, `DATABASE_SESSION_URL` (Supabase), `CLIENT_ORIGIN=https://<your-project>.vercel.app`, `TRUST_PROXY_HOPS=1`, `DB_POOL_MAX=3`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CRON_SECRET`, the Gemini and Groq keys and models, the three `ADMIN_` values, `CONTACT_LINKEDIN_URL`, `CONTACT_EMAIL`, `ALLOW_REGISTRATION=true`.
 5. **Deploy.** Then open `https://<your-project>.vercel.app/api/v1/health`; it should show `"status":"ok"`. If the address Vercel gave you differs from `CLIENT_ORIGIN`, fix the variable and redeploy.
 6. **First job collection:** in `/admin` → Job collection, press **Run now** once.
 7. **Second daily refresh (optional):** on cron-job.org create a job for `https://<your-project>.vercel.app/api/v1/cron/discovery` at 20:00 (Asia/Kolkata), and under Advanced add the header `Authorization: Bearer <your CRON_SECRET>`.
