@@ -112,10 +112,15 @@ function locationFit(j: JobForMatch, c: Criteria): Explanation['location'] | nul
 
 const listText = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-export function evaluate(j: JobForMatch, c: Criteria): Evaluation {
+/**
+ * widened: the search found nothing for the role itself and now looks at related roles
+ * (see related.ts). Then all title words matching is enough, and the job is marked "related".
+ */
+export function evaluate(j: JobForMatch, c: Criteria, opts: { widened?: boolean } = {}): Evaluation {
   // Only the role the user picked: a Data Analyst search shows Data Analyst jobs, nothing merely similar.
-  const role = roleMatch(j.title, c.role);
-  if (!role || !SHOWN_ROLE_MATCHES.has(role)) return { include: false };
+  const found = roleMatch(j.title, c.role);
+  if (!found || (!opts.widened && !SHOWN_ROLE_MATCHES.has(found))) return { include: false };
+  const role: Exclude<RoleMatch, null> = opts.widened ? 'related' : found;
 
   const loc = locationFit(j, c);
   if (!loc) return { include: false };

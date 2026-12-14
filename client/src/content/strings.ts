@@ -1228,6 +1228,10 @@ export const S = {
     emptyBody: 'Try a bigger distance, more work modes or experience levels, or a related role. New openings are added regularly.',
     emptyUnknown: 'Every posting here states its work mode.',
     noJobsYet: 'No openings yet. Please check back soon.',
+    widenedRelated: (role: string, roles: string[]) =>
+      `No ${role} jobs right now, so these are from related roles${roles.length ? `: ${roles.join(', ')}` : ''}. Your city, level and work mode still apply.`,
+    widenedTop: (role: string, roles: string[]) =>
+      `No ${role} or closely related jobs right now, so these are from the 5 nearest roles: ${roles.join(', ')}. Your city, level and work mode still apply.`,
     sitesTitle: 'Search the same on other sites',
     sitesBody: 'These sites do not share their listings, so they open as a search in a new tab.',
     // detail

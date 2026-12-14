@@ -134,6 +134,8 @@ export type JobRefine = {
 export type Facet = Array<{ name: string; n: number }>;
 export type JobSearchResult = Freshness & {
   items: JobCard[]; page: number; pageSize: number; total: number; counts: { matches: number; unknownMode: number };
+  /** The role itself had no jobs, so related roles (step "related") or the 5 nearest roles (step "top") were used. */
+  widened?: { step: 'related' | 'top'; roles: string[] } | null;
   facets: { companies: Facet; sources: Facet; skills: Facet };
   context: { role: { id: number | null; name: string; custom: boolean }; center: Place | null; nearby: Array<Place & { km: number; included: boolean }>; radiusKm: number; matchAvailable: boolean };
   siteLinks: SiteLink[];

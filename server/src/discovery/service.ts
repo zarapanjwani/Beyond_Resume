@@ -11,6 +11,7 @@ import { CONNECTORS, type SourceKind, type SourceRow } from './connectors.js';
 import { nextScheduledRun, runningSince } from './runner.js';
 import type { Fetcher } from './http.js';
 import { buildSiteLinks } from './siteLinks.js';
+import { baseRoleName, CLOSE_SCORE, rankRelatedRoles, type CatalogueRole } from './related.js';
 
 /* ------------------------------------------------------------------ input */
 
@@ -282,22 +283,67 @@ export async function browse(userId: string, input: z.infer<typeof browseSchema>
 
 const time = (d: Date | null) => (d ? d.getTime() : 0);
 
-export async function search(userId: string, input: SearchInput) {
-  const role = await resolveRole(input);
-  const { criteria, center, near } = await buildCriteria(input, role);
+type Hit = { r: Row; ev: Extract<ReturnType<typeof evaluate>, { include: true }> };
+type RoleTerms = { name: string; aliases: string[] };
 
+/** Jobs that fit the criteria for any of the roles. Roles are tried in order, so a job counts for the closest one. */
+async function collect(roles: RoleTerms[], criteria: Criteria, widened: boolean): Promise<Hit[]> {
+  const patterns = [...new Set(roles.flatMap(prefilterPatterns))];
+  if (patterns.length === 0) return [];
   const { rows } = await pool.query<Row>(
     `SELECT ${ROW_SQL} FROM jobs j JOIN job_sources s ON s.id = j.source_id
      WHERE j.status='active' AND s.enabled AND lower(j.title) LIKE ANY($1::text[])
      ORDER BY COALESCE(j.posted_at, j.first_seen_at) DESC LIMIT ${CANDIDATE_LIMIT}`,
-    [prefilterPatterns(role)],
+    [patterns],
   );
-
-  const all: Array<{ r: Row; ev: Extract<ReturnType<typeof evaluate>, { include: true }> }> = [];
+  const out: Hit[] = [];
   for (const r of rows) {
-    const ev = evaluate(r as JobForMatch, criteria);
-    if (ev.include) all.push({ r, ev });
+    for (const role of roles) {
+      const ev = evaluate(r as JobForMatch, { ...criteria, role }, { widened });
+      if (ev.include) { out.push({ r, ev }); break; }
+    }
   }
+  return out;
+}
+
+/** Which roles a widened search used. null = the role itself had jobs. */
+export type Widened = { step: 'related' | 'top'; roles: string[] } | null;
+
+/**
+ * No jobs for the role itself: look at related roles, then at the 5 nearest roles (see related.ts).
+ * Every filter the user chose (city, level, work mode, job type) still applies.
+ */
+async function widen(role: RoleRef, criteria: Criteria): Promise<{ hits: Hit[]; widened: Widened }> {
+  const catalogue = (await pool.query<CatalogueRole>('SELECT id, name, category, aliases, skills FROM job_roles WHERE enabled')).rows;
+  const ranked = rankRelatedRoles(role, catalogue);
+  const lower = (s: string) => s.toLowerCase();
+  const base = baseRoleName(role.name);
+  const baseRole = base ? (catalogue.find((r) => lower(r.name) === lower(base) || r.aliases.some((a) => lower(a) === lower(base))) ?? { name: base, aliases: [] }) : null;
+
+  const close: RoleTerms[] = [];
+  const seen = new Set<string>([lower(role.name)]);
+  const add = (r: RoleTerms, list: RoleTerms[]) => { if (!seen.has(lower(r.name))) { seen.add(lower(r.name)); list.push({ name: r.name, aliases: r.aliases }); } };
+  if (baseRole) add(baseRole, close);
+  for (const r of ranked.filter((x) => x.score >= CLOSE_SCORE).slice(0, 3)) add(r, close);
+
+  // Step 2: the role with looser title matching, its name without "Junior" etc., and up to 3 close roles.
+  const step2 = await collect([{ name: role.name, aliases: role.aliases }, ...close], criteria, true);
+  if (step2.length > 0) return { hits: step2, widened: { step: 'related', roles: close.map((r) => r.name) } };
+
+  // Step 3: the 5 nearest roles.
+  const top = ranked.slice(0, 5);
+  if (top.length === 0) return { hits: [], widened: null };
+  const step3 = await collect(top, criteria, true);
+  return { hits: step3, widened: step3.length > 0 ? { step: 'top', roles: top.map((r) => r.name) } : null };
+}
+
+export async function search(userId: string, input: SearchInput) {
+  const role = await resolveRole(input);
+  const { criteria, center, near } = await buildCriteria(input, role);
+
+  let all = await collect([{ name: role.name, aliases: role.aliases }], criteria, false);
+  let widened: Widened = null;
+  if (all.length === 0) ({ hits: all, widened } = await widen(role, criteria));
 
   // Facets come from everything the main choices allowed, before the refine filters.
   const count = (keys: string[]) => {
@@ -355,6 +401,7 @@ export async function search(userId: string, input: SearchInput) {
     pageSize: PAGE_SIZE,
     total: list.length,
     counts: { matches: known.length, unknownMode: unknown.length },
+    widened,
     facets,
     context: {
       role: { id: role.id, name: role.name, custom: role.custom },

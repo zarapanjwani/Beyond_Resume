@@ -332,6 +332,11 @@ function Results({ form, refine, setRefine, onEdit }: { form: SearchForm; refine
               {first && first.total > 0 && <p className="text-xs tabular-nums text-muted">{t.count(items.length, first.total)}</p>}
             </div>
             {refine.view === 'unknown_mode' && first && first.total > 0 && <InlineNotice tone="warning" className="mb-4">{t.unknownNote}</InlineNotice>}
+            {first?.widened && first.widened.roles.length > 0 && (
+              <InlineNotice tone="primary" className="mb-4">
+                {first.widened.step === 'related' ? t.widenedRelated(ctx?.role.name ?? '', first.widened.roles) : t.widenedTop(ctx?.role.name ?? '', first.widened.roles)}
+              </InlineNotice>
+            )}
             {first && !ctx?.matchAvailable && <InlineNotice tone="primary" className="mb-4">{t.whyNoSkills}</InlineNotice>}
 
             {q.isLoading ? (
